@@ -2,7 +2,7 @@ using HarmonyLib;
 using Il2Cpp;
 using MelonLoader;
 
-[assembly: MelonInfo(typeof(EnemyAwareness.Mod), "Enemy Awareness", "0.1.0", "wat3")]
+[assembly: MelonInfo(typeof(EnemyAwareness.Mod), "Enemy Awareness", "0.2.0", "wat3")]
 [assembly: MelonGame(null, "Wasteland 3")]
 
 namespace EnemyAwareness;
@@ -15,6 +15,10 @@ namespace EnemyAwareness;
 // scaling the spawner's override for the duration of the recalculation.
 public sealed class Mod : MelonMod
 {
+    private const string CheyenneEntranceCultistIdPrefix = "NPC_e1001_HDC_Hostile_Entrance_";
+    private const float CheyenneEntranceMaximumMultiplier = 2.2f;
+
+    private readonly GateBattlePatch gateBattle = new();
     private HarmonyLib.Harmony? harmony;
     private static MelonPreferences_Entry<float>? multiplierEntry;
     private static bool enabled;
@@ -22,6 +26,7 @@ public sealed class Mod : MelonMod
 
     private static bool inRecalc;
     private static int currentBonus;
+    private static float currentMultiplier;
     private static Spawner? scaledSpawner;
     private static int originalOverride;
 
@@ -51,6 +56,8 @@ public sealed class Mod : MelonMod
             harmony?.UnpatchSelf();
             MelonLogger.Error("Enemy Awareness DISABLED: " + e);
         }
+
+        gateBattle.Initialize();
     }
 
     private static void RecalcPrefix(Stats __instance)
@@ -64,10 +71,15 @@ public sealed class Mod : MelonMod
             if (npc == null) return;
             currentBonus = npc.bonusStats.perception;
             var spawner = npc.spawner;
+            currentMultiplier = Multiplier;
+            // The approach trigger must run before the entrance cultists detect the squad.
+            if (spawner?.uniqueId?.StartsWith(CheyenneEntranceCultistIdPrefix, StringComparison.Ordinal) == true)
+                currentMultiplier = Math.Min(currentMultiplier, CheyenneEntranceMaximumMultiplier);
+
             if (spawner != null && spawner.overridePerception)
             {
                 originalOverride = spawner.perceptionOverride;
-                spawner.perceptionOverride = (int)Math.Round(originalOverride * Multiplier);
+                spawner.perceptionOverride = (int)Math.Round(originalOverride * currentMultiplier);
                 scaledSpawner = spawner;
             }
             inRecalc = true;
@@ -100,7 +112,8 @@ public sealed class Mod : MelonMod
     {
         if (!enabled) return;
         var bonus = inRecalc ? currentBonus : 0;
-        __result = (int)Math.Round((__result + bonus) * Multiplier) - bonus;
+        var multiplier = inRecalc ? currentMultiplier : Multiplier;
+        __result = (int)Math.Round((__result + bonus) * multiplier) - bonus;
     }
 
     private static void Report(Exception e)
@@ -114,5 +127,9 @@ public sealed class Mod : MelonMod
     {
         enabled = false;
         harmony?.UnpatchSelf();
+        gateBattle.Unpatch();
     }
+
+    public override void OnSceneWasUnloaded(int buildIndex, string sceneName) =>
+        gateBattle.OnSceneWasUnloaded(sceneName);
 }

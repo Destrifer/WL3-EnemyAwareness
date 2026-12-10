@@ -4,7 +4,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <PlatformTarget>x64</PlatformTarget>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <CheckEolTargetFramework>false</CheckEolTargetFramework>
     <RestorePackagesPath>../../work/nuget</RestorePackagesPath>
     <InteropDir Condition="'$(InteropDir)' == ''">C:/Wasteland 3/MelonLoader/Il2CppAssemblies</InteropDir>
