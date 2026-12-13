@@ -2,7 +2,7 @@ using HarmonyLib;
 using Il2Cpp;
 using MelonLoader;
 
-[assembly: MelonInfo(typeof(EnemyAwareness.Mod), "Enemy Awareness", "0.2.0", "wat3")]
+[assembly: MelonInfo(typeof(EnemyAwareness.Mod), "Enemy Awareness", "0.2.1", "wat3")]
 [assembly: MelonGame(null, "Wasteland 3")]
 
 namespace EnemyAwareness;
@@ -17,6 +17,11 @@ public sealed class Mod : MelonMod
 {
     private const string CheyenneEntranceCultistIdPrefix = "NPC_e1001_HDC_Hostile_Entrance_";
     private const float CheyenneEntranceMaximumMultiplier = 2.2f;
+    // Every spawner in ar_c2101_AspenLittleHell uses the c2101_ prefix. The entrance
+    // groups attack before their scripted approach at a wider radius, so the area is
+    // capped as a whole (requested fallback: first group only was not separable).
+    private const string LittleHellSpawnerIdPrefix = "c2101_";
+    private const float LittleHellMaximumMultiplier = 2.2f;
 
     private readonly GateBattlePatch gateBattle = new();
     private HarmonyLib.Harmony? harmony;
@@ -72,9 +77,15 @@ public sealed class Mod : MelonMod
             currentBonus = npc.bonusStats.perception;
             var spawner = npc.spawner;
             currentMultiplier = Multiplier;
-            // The approach trigger must run before the entrance cultists detect the squad.
-            if (spawner?.uniqueId?.StartsWith(CheyenneEntranceCultistIdPrefix, StringComparison.Ordinal) == true)
-                currentMultiplier = Math.Min(currentMultiplier, CheyenneEntranceMaximumMultiplier);
+            var spawnerId = spawner?.uniqueId;
+            if (!string.IsNullOrEmpty(spawnerId))
+            {
+                // The approach trigger must run before the entrance cultists detect the squad.
+                if (spawnerId.StartsWith(CheyenneEntranceCultistIdPrefix, StringComparison.Ordinal))
+                    currentMultiplier = Math.Min(currentMultiplier, CheyenneEntranceMaximumMultiplier);
+                if (spawnerId.StartsWith(LittleHellSpawnerIdPrefix, StringComparison.Ordinal))
+                    currentMultiplier = Math.Min(currentMultiplier, LittleHellMaximumMultiplier);
+            }
 
             if (spawner != null && spawner.overridePerception)
             {
