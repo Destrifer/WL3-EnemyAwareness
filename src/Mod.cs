@@ -1,8 +1,9 @@
 using HarmonyLib;
 using Il2Cpp;
 using MelonLoader;
+using UnityEngine.SceneManagement;
 
-[assembly: MelonInfo(typeof(EnemyAwareness.Mod), "Enemy Awareness", "0.2.1", "wat3")]
+[assembly: MelonInfo(typeof(EnemyAwareness.Mod), "Enemy Awareness", "0.2.2", "wat3")]
 [assembly: MelonGame(null, "Wasteland 3")]
 
 namespace EnemyAwareness;
@@ -22,6 +23,16 @@ public sealed class Mod : MelonMod
     // capped as a whole (requested fallback: first group only was not separable).
     private const string LittleHellSpawnerIdPrefix = "c2101_";
     private const float LittleHellMaximumMultiplier = 2.2f;
+    // DLC2 Power Storage (ar_e6001_NucleistRitual): the Iridium intro cutscene waits for
+    // the entrance trigger, and a wide radius starts combat before the squad reaches it.
+    private const string PowerStorageSceneName = "ar_e6001_NucleistRitual";
+    private const float PowerStorageMaximumMultiplier = 2.2f;
+    // Massacre Site (ar_x3501_ArapahoCaravanMassacre): the Scar Collector ambush and its
+    // two turrets sit around the generator terminal. Vanilla detection lets the squad
+    // reach the terminal before combat, so this combat group stays at vanilla radius.
+    private const string MassacreSceneName = "ar_x3501_ArapahoCaravanMassacre";
+    private const string MassacreAmbushCombatGroup = "ScarCollectorAmbush";
+    private const float MassacreAmbushMaximumMultiplier = 1f;
 
     private readonly GateBattlePatch gateBattle = new();
     private HarmonyLib.Harmony? harmony;
@@ -86,6 +97,13 @@ public sealed class Mod : MelonMod
                 if (spawnerId.StartsWith(LittleHellSpawnerIdPrefix, StringComparison.Ordinal))
                     currentMultiplier = Math.Min(currentMultiplier, LittleHellMaximumMultiplier);
             }
+
+            var sceneName = SceneManager.GetActiveScene().name;
+            if (string.Equals(sceneName, PowerStorageSceneName, StringComparison.Ordinal))
+                currentMultiplier = Math.Min(currentMultiplier, PowerStorageMaximumMultiplier);
+            if (string.Equals(sceneName, MassacreSceneName, StringComparison.Ordinal) &&
+                string.Equals(spawner?.combatGroup, MassacreAmbushCombatGroup, StringComparison.Ordinal))
+                currentMultiplier = Math.Min(currentMultiplier, MassacreAmbushMaximumMultiplier);
 
             if (spawner != null && spawner.overridePerception)
             {
